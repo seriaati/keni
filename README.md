@@ -12,7 +12,7 @@ For AI, Keni uses BYOK (bring your own key) and does not come with any cloud AI 
 
 ## Demo
 
-<https://github.com/user-attachments/assets/28d2920a-3d04-40c7-b652-16b8c19a7fdb>
+<https://github.com/user-attachments/assets/85f25aaa-6ec1-4a16-9181-8415ce8a7f60>
 
 ## Features
 
