@@ -40,6 +40,18 @@ Besides the cloud providers, Keni can use any server with an OpenAI-compatible A
 
 1. Add the server's origin to `AI_BASE_URL_ALLOWLIST` on the `backend` service, e.g. `AI_BASE_URL_ALLOWLIST: '["http://ollama:11434"]'` for an `ollama` service in the same Compose file. Use `'["*"]'` to allow any URL, but only when you trust every user on your instance.
 2. Restart the stack with `docker compose up -d`.
-3. In Keni, go to **Settings → AI**, choose **OpenAI-compatible (self-hosted)** and enter the base URL, usually ending in `/v1` (e.g. `http://ollama:11434/v1`). The API key is optional.
+3. In Keni, go to Settings -> AI, choose OpenAI-compatible (self-hosted) and enter the base URL, usually ending in `/v1` (e.g. `http://ollama:11434/v1`). The API key is optional.
 
 Receipt scanning needs a model with vision support, and chat works best with a model that handles tool calling well.
+
+## Building the Android APK Yourself
+
+```sh
+scripts/build-android.sh
+```
+
+The first build takes several minutes, mostly downloading the Android build tools (kept in `~/.cache/keni-android`), and writes `frontend/android/keni.apk`. It also creates the key your build is signed with: `frontend/android/keni.keystore` and its password in `frontend/android/keystore.properties`. Back both up: Android installs an app over another only when both are signed with the same key, so your build and the release app can't update each other (uninstall one before installing the other). A build of your own doesn't look for updates.
+
+When launched, the app asks for your server. To use your own server, enter its HTTPS address instead. With the Docker Compose setup that's the one address both parts share. If you host the frontend and the backend apart, enter either one: for the backend's address, set its `MCP_FRONTEND_URL` to the frontend's address, which the app reads from `/api/health`.
+
+To switch servers later, open Settings -> Profile -> Android app -> Change server.
