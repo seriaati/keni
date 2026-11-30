@@ -35,7 +35,13 @@ from app.services.category_tag import find_or_create_category, find_or_create_ta
 from app.services.fx import FxUnavailableError, get_rates
 from app.services.mcp_oauth_provider import KeniOAuthProvider
 from app.services.transaction_bulk import apply_bulk_update
-from app.services.transaction_group import adjust_group_parent_amount, counted_filter, has_children
+from app.services.transaction_group import (
+    adjust_group_parent_amount,
+    counted_filter,
+    flip_children,
+    group_contribution,
+    has_children,
+)
 
 if TYPE_CHECKING:
     from app.services.mcp_oauth_provider import KeniAccessToken
@@ -1091,7 +1097,7 @@ async def _insert_transaction(  # ruff: ignore[too-many-return-statements]
         result = await _insert_item(session, user_id, w_id, item, group_id=g_id)
         if isinstance(result, str):
             return result
-        await adjust_group_parent_amount(session, g_id, params.amount)
+        await adjust_group_parent_amount(session, g_id, params.amount, params.type)
         await session.commit()
         return result
     return "Database error"
@@ -1118,8 +1124,9 @@ async def create_transaction(params: CreateTransactionInput) -> dict[str, Any]:
         params.tag_ids: List of existing tag UUIDs to attach.
         params.tag_names: List of tag names — matched case-insensitively or created if new.
         params.group_id: UUID of a group parent in the same wallet to add this as a
-            sub-transaction of. The parent's amount is increased by this amount (decreased
-            if negative) so it stays the sum of its sub-transactions.
+            sub-transaction of. The parent's amount changes so it stays the sum of its
+            sub-transactions: a child of the parent's type adds its amount, a child of the
+            opposite type subtracts it.
     """
     user = await _get_authenticated_user()
     if params.type not in {"expense", "income"}:
@@ -1197,7 +1204,10 @@ async def create_transaction_group(params: CreateTransactionGroupInput) -> dict[
     Create a parent transaction with child transactions (e.g. an itemized receipt).
 
     The parent represents the whole purchase; each child is one item of it. The sum of
-    the children's amounts must equal the parent's amount. Children are hidden from
+    the children's amounts must equal the parent's amount, where a child of the opposite
+    type subtracts: e.g. an income parent of 4.48 (net tip) = income child 5.00 (gross)
+    + expense child 0.52 (fee). Enter fees and costs as positive expenses, not negative
+    amounts. Children are hidden from
     normal transaction lists and summaries — only the parent is counted. Deleting the
     parent deletes all children. Everything is created atomically.
 
@@ -1205,7 +1215,7 @@ async def create_transaction_group(params: CreateTransactionGroupInput) -> dict[
         params.wallet_id: UUID of the wallet to add the group to.
         params.parent: The parent transaction. Same fields as create_transaction items.
         params.children: Child transactions (at least one). Amounts must sum to the
-            parent's amount.
+            parent's amount (opposite-type children subtract).
     """
     user = await _get_authenticated_user()
     if not params.children:
@@ -1222,12 +1232,15 @@ async def create_transaction_group(params: CreateTransactionGroupInput) -> dict[
         if err:
             return {"error": f"children[{i}]: {err}"}
 
-    children_total = sum(child.amount for child in params.children)
+    children_total = sum(
+        group_contribution(child.amount, child.type, params.parent.type)
+        for child in params.children
+    )
     if abs(children_total - params.parent.amount) > 0.001:
         return {
             "error": (
                 f"Sum of children amounts ({children_total}) must equal "
-                f"parent amount ({params.parent.amount})"
+                f"parent amount ({params.parent.amount}); opposite-type children subtract"
             )
         }
 
@@ -1282,7 +1295,8 @@ async def update_transaction(params: UpdateTransactionInput) -> dict[str, Any]: 
         params.wallet_id: UUID of the wallet containing the transaction.
         params.transaction_id: UUID of the transaction to update.
         params.category_id: New category UUID.
-        params.type: New type: "expense" or "income".
+        params.type: New type: "expense" or "income". On a group parent this also flips
+            its children's contributions, so the parent's amount is unchanged.
         params.amount: New amount. Negative allowed for expenses (e.g. discounts); income must be zero or positive.
         params.description: New description.
         params.date: New date (ISO 8601).
@@ -1339,11 +1353,13 @@ async def update_transaction(params: UpdateTransactionInput) -> dict[str, Any]: 
         if new_type == "income" and new_amount < 0:
             return {"error": "Income amount must not be negative"}
 
-        if params.type is not None:
-            t.type = params.type
-        if params.amount is not None:
-            await adjust_group_parent_amount(session, t.group_id, params.amount - t.amount)
-            t.amount = params.amount
+        if t.group_id is not None and (new_type != t.type or new_amount != t.amount):
+            await adjust_group_parent_amount(session, t.group_id, -t.amount, t.type)
+            await adjust_group_parent_amount(session, t.group_id, new_amount, new_type)
+        if new_type != t.type and await has_children(session, t.id):
+            await flip_children(session, t.id)
+        t.type = new_type
+        t.amount = new_amount
         if params.description is not None:
             t.description = params.description
         if params.date is not None:
@@ -1518,7 +1534,7 @@ async def delete_transaction(wallet_id: str, transaction_id: str) -> dict[str, A
                 await session.delete(tt)
             await session.delete(child)
 
-        await adjust_group_parent_amount(session, t.group_id, -t.amount)
+        await adjust_group_parent_amount(session, t.group_id, -t.amount, t.type)
         await session.delete(t)
         await session.commit()
         return {"deleted": transaction_id}

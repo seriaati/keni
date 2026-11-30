@@ -27,6 +27,12 @@ export function amountColor(amount: number, type: string): string {
   return type === 'income' || amount < 0 ? 'var(--forest)' : 'var(--ink)';
 }
 
+// Mirrors the backend: a group parent equals the sum of its children, where a child of
+// the opposite type subtracts (income tip = income gross - expense fee).
+export function groupContribution(amount: number, type: string, parentType: string): number {
+  return type === parentType ? amount : -amount;
+}
+
 export function localDateStr(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }

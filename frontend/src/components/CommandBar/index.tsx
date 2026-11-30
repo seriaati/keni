@@ -22,7 +22,7 @@ import { expenses as expensesApi, recurring as recurringApi, categories as categ
 import { useWallet } from '../../contexts/WalletContext';
 import { useToast } from '../ui/Toast';
 import type { AIParseResponse, CategoryResponse, TagResponse, WalletResponse } from '../../lib/types';
-import { localDateStr } from '../../lib/utils';
+import { groupContribution, localDateStr } from '../../lib/utils';
 import { NAV_ITEMS_STATIC, looksLikeExpense, makeEditable, commitEditable, makeEditableRecurring } from './utils';
 import { SingleReview } from './SingleReview';
 import { MultipleReview } from './MultipleReview';
@@ -307,7 +307,7 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
     const parent = groupParent._editing ? commitEditable(groupParent) : groupParent;
     const items = groupItems.map((e) => e._editing ? commitEditable(e) : e);
 
-    const itemsSum = items.reduce((s, e) => s + (e.amount ?? 0), 0);
+    const itemsSum = items.reduce((s, e) => s + groupContribution(e.amount ?? 0, e.type, parent.type), 0);
     if (Math.abs(itemsSum - (parent.amount ?? 0)) > 0.001) {
       setError(`Items sum (${itemsSum.toFixed(2)}) must equal group total (${(parent.amount ?? 0).toFixed(2)})`);
       return;

@@ -190,7 +190,8 @@ or a receipt with a store name and line items) — NEVER infer groups from unrel
 "group" rules:
 - group field: description = umbrella label, amount = sum of children, same date
 - expenses: individual sub-transactions; parent amount must equal sum of children \
-(negative discount items included)
+(negative discount items included), where a child whose type differs from the group's type \
+subtracts (e.g. income tip 4.48 = income 5.00 gross + expense 0.52 fee)
 - Pre-tax receipts (e.g. Japanese consumption tax): set each item's amount to after-tax price \
 (pre-tax × tax_rate); frontend handles rounding discrepancies
 

@@ -53,7 +53,13 @@ if TYPE_CHECKING:
 from app.services.category_tag import find_or_create_category, find_or_create_tag
 from app.services.pdf import extract_text_from_pdf
 from app.services.transaction_bulk import apply_bulk_update
-from app.services.transaction_group import adjust_group_parent_amount, counted_filter, has_children
+from app.services.transaction_group import (
+    adjust_group_parent_amount,
+    counted_filter,
+    flip_children,
+    group_contribution,
+    has_children,
+)
 from app.services.voice import transcribe_audio
 
 logger = logging.getLogger(__name__)
@@ -263,7 +269,7 @@ async def _create_single_transaction(
 
     if group_id is None and body.group_id is not None:
         parent = await _get_group_parent(body.group_id, wallet_id, session)
-        parent.amount += body.amount
+        parent.amount += group_contribution(body.amount, body.type, parent.type)
         parent.updated_at = datetime.now(UTC)
         session.add(parent)
     effective_group_id = group_id if group_id is not None else body.group_id
@@ -491,11 +497,16 @@ async def create_transaction_group(
 
     parent = await _create_single_transaction(wallet_id, body.group, current_user.id, session)
 
-    expected_total = sum(item.amount for item in body.items)
+    expected_total = sum(
+        group_contribution(item.amount, item.type, body.group.type) for item in body.items
+    )
     if abs(expected_total - body.group.amount) > 0.001:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Sum of children amounts ({expected_total}) must equal group amount ({body.group.amount})",
+            detail=(
+                f"Sum of children amounts ({expected_total}) must equal group amount "
+                f"({body.group.amount}); opposite-type children subtract"
+            ),
         )
 
     for item in body.items:
@@ -760,7 +771,9 @@ async def bulk_delete_transactions(
         if transaction is None:
             continue
 
-        await adjust_group_parent_amount(session, transaction.group_id, -transaction.amount)
+        await adjust_group_parent_amount(
+            session, transaction.group_id, -transaction.amount, transaction.type
+        )
 
         children_result = await session.exec(
             select(Transaction).where(col(Transaction.group_id) == transaction.id)
@@ -875,13 +888,17 @@ async def update_transaction(
     if body.category_id is not None:
         await _validate_category(body.category_id, current_user.id, session)
         transaction.category_id = body.category_id
-    if body.type is not None:
-        transaction.type = body.type
-    if body.amount is not None:
+    if transaction.group_id is not None and (
+        new_type != transaction.type or new_amount != transaction.amount
+    ):
         await adjust_group_parent_amount(
-            session, transaction.group_id, body.amount - transaction.amount
+            session, transaction.group_id, -transaction.amount, transaction.type
         )
-        transaction.amount = body.amount
+        await adjust_group_parent_amount(session, transaction.group_id, new_amount, new_type)
+    if new_type != transaction.type and await has_children(session, transaction.id):
+        await flip_children(session, transaction.id)
+    transaction.type = new_type
+    transaction.amount = new_amount
     if body.description is not None:
         transaction.description = body.description
     if body.date is not None:
@@ -918,6 +935,8 @@ async def delete_transaction(
     for tt in existing.all():
         await session.delete(tt)
 
-    await adjust_group_parent_amount(session, transaction.group_id, -transaction.amount)
+    await adjust_group_parent_amount(
+        session, transaction.group_id, -transaction.amount, transaction.type
+    )
     await session.delete(transaction)
     await session.commit()

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Shuffle } from 'lucide-react';
 import type { CategoryResponse, TagResponse, WalletResponse } from '../../lib/types';
-import { fmt } from '../../lib/utils';
+import { fmt, groupContribution } from '../../lib/utils';
 import { ExpenseCard } from './ExpenseCard';
 import { makeEditable, commitEditable } from './utils';
 import type { EditableExpense } from './types';
@@ -58,7 +58,7 @@ export function GroupReview({
       date: parent.date,
       suggested_tags: [],
       suggested_icon: null,
-      type: 'expense',
+      type: parent.type,
     });
     newItem._editing = true;
     newItem._isNew = true;
@@ -80,7 +80,7 @@ export function GroupReview({
     const total = cp.amount ?? 0;
     const sum = items.reduce((s, e) => {
       const amount = e._editing ? (parseFloat(e._editAmount) || 0) : (e.amount ?? 0);
-      return s + amount;
+      return s + groupContribution(amount, e.type, cp.type);
     }, 0);
     return { parentTotal: total, itemsSum: sum, sumMismatch: Math.abs(sum - total) > 0.001 };
   }, [parent, items]);
@@ -185,10 +185,12 @@ export function GroupReview({
             style={{ fontSize: 11, padding: '3px 8px', whiteSpace: 'nowrap', flexShrink: 0 }}
             onClick={() => {
               const diff = Math.round((parentTotal - itemsSum) * 100) / 100;
+              // Income can't be negative, so shrink an income group with an expense instead.
+              const type = parent.type === 'income' && diff < 0 ? 'expense' : parent.type;
               onChangeItems([
                 ...items,
                 makeEditable({
-                  amount: diff,
+                  amount: groupContribution(diff, type, parent.type),
                   currency: parent.currency,
                   category_name: 'Tax rounding',
                   is_new_category: true,
@@ -196,7 +198,7 @@ export function GroupReview({
                   date: parent.date,
                   suggested_tags: [],
                   suggested_icon: null,
-                  type: 'expense',
+                  type,
                 }),
               ]);
               setActiveIndex(items.length);

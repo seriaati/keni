@@ -12,7 +12,7 @@ import { CategorySelect } from '../components/ui/CategorySelect';
 import { Select } from '../components/ui/Select';
 import type { AICategorizeResponse, CategoryResponse, TransactionLinkBrief, TransactionResponse, CategoryBrief, TagBrief, TagResponse, WalletResponse } from '../lib/types';
 import { LinkedTransactionsPicker } from '../components/LinkedTransactionsPicker';
-import { amountColor, fmt, fmtSigned, fmtDate } from '../lib/utils';
+import { amountColor, fmt, fmtSigned, fmtDate, groupContribution } from '../lib/utils';
 import { CategoryIcon } from '../lib/categoryIcons';
 import { useColor } from '../lib/colors';
 import { useAuth } from '../contexts/AuthContext';
@@ -902,7 +902,7 @@ export function ExpenseDetailPage() {
                     </div>
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)', flexShrink: 0 }}>
-                    {fmt(child.amount, currency)}
+                    {fmt(groupContribution(child.amount, child.type, expense.type), currency)}
                   </div>
                   {editing && (
                     <button
@@ -975,7 +975,7 @@ export function ExpenseDetailPage() {
             </div>
             <div style={{ borderTop: '1px solid var(--cream-darker)', marginTop: 8, paddingTop: 10, display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--ink-light)' }}>
               <span>{t('expenseDetail.itemsCount', { count: expense.children.length, plural: expense.children.length !== 1 ? 's' : '' })}</span>
-              <span style={{ fontWeight: 600 }}>{fmt(expense.children.reduce((s, c) => s + c.amount, 0), currency)}</span>
+              <span style={{ fontWeight: 600 }}>{fmt(expense.children.reduce((s, c) => s + groupContribution(c.amount, c.type, expense.type), 0), currency)}</span>
             </div>
           </div>
         )}
