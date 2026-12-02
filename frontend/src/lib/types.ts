@@ -202,6 +202,7 @@ export interface BudgetResponse {
   user_id: string;
   wallet_id: string | null;
   category_id: string | null;
+  excluded_category_ids: string[];
   amount: number;
   currency: string;
   period: 'weekly' | 'monthly';

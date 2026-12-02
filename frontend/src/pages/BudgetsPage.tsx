@@ -6,6 +6,7 @@ import { useToast } from '../components/ui/Toast';
 import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { SearchableSelect } from '../components/ui/SearchableSelect';
+import { MultiCategorySelect } from '../components/ui/MultiCategorySelect';
 import { useAuth } from '../contexts/AuthContext';
 import { getSupportedCurrencies } from '../lib/fx';
 import type { BudgetResponse, CategoryResponse, WalletResponse } from '../lib/types';
@@ -29,6 +30,7 @@ export function BudgetsPage() {
     amount: '',
     period: 'monthly' as 'weekly' | 'monthly',
     category_id: '',
+    excluded_category_ids: [] as string[],
     wallet_id: '',
     currency: '',
   });
@@ -57,6 +59,7 @@ export function BudgetsPage() {
       amount: '',
       period: 'monthly',
       category_id: '',
+      excluded_category_ids: [],
       wallet_id: '',
       currency: user?.global_currency ?? wallets[0]?.currency ?? 'USD',
     });
@@ -68,6 +71,7 @@ export function BudgetsPage() {
       amount: String(b.amount),
       period: b.period,
       category_id: b.category_id ?? '',
+      excluded_category_ids: b.excluded_category_ids,
       wallet_id: b.wallet_id ?? '',
       currency: b.currency,
     });
@@ -82,6 +86,7 @@ export function BudgetsPage() {
         amount: Number(form.amount),
         period: form.period,
         category_id: form.category_id || undefined,
+        excluded_category_ids: form.category_id ? [] : form.excluded_category_ids,
         wallet_id: form.wallet_id || undefined,
         currency: form.currency,
       };
@@ -158,6 +163,19 @@ export function BudgetsPage() {
           options={[{ value: '', label: t('budgets.allCategories') }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
         />
       </div>
+      {!form.category_id && (
+        <div className="input-group">
+          <label className="input-label">{t('budgets.fieldExclude')}</label>
+          <MultiCategorySelect
+            value={form.excluded_category_ids}
+            categories={categories}
+            onChange={(ids) => setForm({ ...form, excluded_category_ids: ids })}
+            placeholder={t('budgets.excludeNone')}
+            fullWidth
+          />
+          <span className="input-hint">{t('budgets.excludeHint')}</span>
+        </div>
+      )}
       <div className="input-group">
         <label className="input-label">{t('budgets.fieldWallet')}</label>
         <Select
@@ -251,6 +269,11 @@ export function BudgetsPage() {
                       {b.period === 'monthly' ? t('budgets.periodMonthly') : t('budgets.periodWeekly')}
                       {getWalletName(b.wallet_id) ? ` · ${getWalletName(b.wallet_id)}` : ''}
                     </span>
+                    {b.excluded_category_ids.length > 0 && (
+                      <span style={{ display: 'block', fontSize: 12, color: 'var(--ink-faint)' }}>
+                        {t('budgets.excludes', { names: b.excluded_category_ids.map(getCategoryName).join(', ') })}
+                      </span>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 4 }}>
                     <button className="icon-btn" onClick={() => openEdit(b)}><Pencil size={13} /></button>

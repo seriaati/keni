@@ -9,6 +9,7 @@ interface MultiCategorySelectProps {
   categories: CategoryResponse[];
   onChange: (ids: string[]) => void;
   placeholder?: string;
+  fullWidth?: boolean;
 }
 
 const DROPDOWN_MAX_H = 300;
@@ -26,6 +27,7 @@ export function MultiCategorySelect({
   categories,
   onChange,
   placeholder = 'All categories',
+  fullWidth = false,
 }: MultiCategorySelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -208,6 +210,7 @@ export function MultiCategorySelect({
           alignItems: 'center',
           gap: 6,
           minWidth: 180,
+          width: fullWidth ? '100%' : undefined,
           maxWidth: '100%',
           padding: '9px 12px',
           borderRadius: 'var(--radius)',
