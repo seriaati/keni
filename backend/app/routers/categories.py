@@ -12,6 +12,7 @@ from app.models.category import Category
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.category import CategoryCreate, CategoryResponse, CategoryUpdate
+from app.services.budget import forget_excluded_category
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
 
@@ -117,5 +118,6 @@ async def delete_category(
         transaction.category_id = others.id
         session.add(transaction)
 
+    await forget_excluded_category(category_id, current_user.id, session)
     await session.delete(cat)
     await session.commit()

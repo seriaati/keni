@@ -6,15 +6,18 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func
 from sqlmodel import col, select
 
+from app.models.budget import Budget
+from app.models.category import Category
 from app.models.transaction import Transaction
 from app.models.wallet import Wallet
 from app.services.fx import FxUnavailableError, get_rates
 from app.services.transaction_group import counted_filter
 
 if TYPE_CHECKING:
+    import uuid
+
     from sqlmodel.ext.asyncio.session import AsyncSession
 
-    from app.models.budget import Budget
     from app.models.user import User
 
 
@@ -53,6 +56,8 @@ async def compute_spent(
         query = query.where(Transaction.wallet_id == budget.wallet_id)
     if budget.category_id is not None:
         query = query.where(Transaction.category_id == budget.category_id)
+    elif budget.excluded_category_ids:
+        query = query.where(col(Transaction.category_id).not_in(budget.excluded_category_ids))
 
     result = await session.exec(query)
     target = budget.currency.upper()
@@ -71,3 +76,30 @@ async def compute_spent(
             raise FxUnavailableError(msg)
         spent += total / rate
     return round(spent, 2)
+
+
+async def owns_categories(
+    category_ids: list[uuid.UUID], user_id: uuid.UUID, session: AsyncSession
+) -> bool:
+    if not category_ids:
+        return True
+    result = await session.exec(
+        select(func.count())
+        .select_from(Category)
+        .where(col(Category.id).in_(category_ids), Category.user_id == user_id)
+    )
+    return result.one() == len(set(category_ids))
+
+
+async def forget_excluded_category(
+    category_id: uuid.UUID, user_id: uuid.UUID, session: AsyncSession
+) -> None:
+    """Drop a deleted category from budget exclusions. Caller commits."""
+    result = await session.exec(
+        select(Budget).where(
+            Budget.user_id == user_id, col(Budget.excluded_category_ids).contains([category_id])
+        )
+    )
+    for budget in result.all():
+        budget.excluded_category_ids = [c for c in budget.excluded_category_ids if c != category_id]
+        session.add(budget)

@@ -13,7 +13,7 @@ from app.models.category import Category
 from app.models.user import User
 from app.models.wallet import Wallet
 from app.schemas.budget import BudgetCreate, BudgetResponse, BudgetUpdate
-from app.services.budget import compute_spent, default_currency
+from app.services.budget import compute_spent, default_currency, owns_categories
 from app.services.fx import FxUnavailableError
 
 router = APIRouter(prefix="/api/budgets", tags=["budgets"])
@@ -56,6 +56,13 @@ async def _validate_category(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
 
 
+async def _validate_excluded_categories(
+    category_ids: list[uuid.UUID], user_id: uuid.UUID, session: AsyncSession
+) -> None:
+    if not await owns_categories(category_ids, user_id, session):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
+
+
 async def _to_response(
     budget: Budget, session: AsyncSession, count_sub_transactions: bool
 ) -> BudgetResponse:
@@ -70,6 +77,7 @@ async def _to_response(
         user_id=budget.user_id,
         wallet_id=budget.wallet_id,
         category_id=budget.category_id,
+        excluded_category_ids=budget.excluded_category_ids,
         amount=budget.amount,
         currency=budget.currency,
         period=budget.period,
@@ -91,6 +99,8 @@ async def create_budget(
         wallet = await _validate_wallet(body.wallet_id, current_user.id, session)
     if body.category_id is not None:
         await _validate_category(body.category_id, current_user.id, session)
+    excluded = [] if body.category_id is not None else body.excluded_category_ids
+    await _validate_excluded_categories(excluded, current_user.id, session)
 
     currency = body.currency or default_currency(current_user, wallet)
     if not currency:
@@ -102,6 +112,7 @@ async def create_budget(
         user_id=current_user.id,
         wallet_id=body.wallet_id,
         category_id=body.category_id,
+        excluded_category_ids=excluded,
         amount=body.amount,
         currency=currency.upper(),
         period=body.period,
@@ -133,6 +144,11 @@ async def update_budget(
         if body.category_id is not None:
             await _validate_category(body.category_id, current_user.id, session)
         budget.category_id = body.category_id
+    if body.excluded_category_ids is not None:
+        await _validate_excluded_categories(body.excluded_category_ids, current_user.id, session)
+        budget.excluded_category_ids = body.excluded_category_ids
+    if budget.category_id is not None:
+        budget.excluded_category_ids = []
     if body.amount is not None:
         budget.amount = body.amount
     if body.currency is not None:

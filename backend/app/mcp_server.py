@@ -29,7 +29,7 @@ from app.models.user import User
 from app.models.wallet import Wallet
 from app.schemas.color import COLOR_PATTERN
 from app.schemas.transaction import BulkUpdateRequest
-from app.services.budget import compute_spent
+from app.services.budget import compute_spent, forget_excluded_category, owns_categories
 from app.services.budget import default_currency as budget_default_currency
 from app.services.category_tag import find_or_create_category, find_or_create_tag
 from app.services.fx import FxUnavailableError, get_rates
@@ -484,6 +484,7 @@ async def delete_category(category_id: str) -> dict[str, Any]:
             session.add(transaction)
             reassigned += 1
 
+        await forget_excluded_category(c_id, user.id, session)
         await session.delete(cat)
         await session.commit()
         return {"deleted": category_id, "transactions_reassigned": reassigned}
@@ -2126,6 +2127,20 @@ async def delete_recurring_transaction(wallet_id: str, recurring_id: str) -> dic
 _BUDGET_PERIODS = {"weekly", "monthly"}
 
 
+async def _parse_owned_category_ids(
+    raw_ids: list[str], user_id: uuid.UUID, session: Any
+) -> list[uuid.UUID] | str:
+    ids: list[uuid.UUID] = []
+    for raw in raw_ids:
+        parsed = _parse_uuid(raw, "excluded_category_ids")
+        if isinstance(parsed, str):
+            return parsed
+        ids.append(parsed)
+    if not await owns_categories(ids, user_id, session):
+        return "Category not found"
+    return ids
+
+
 async def _budget_to_dict(
     budget: Budget, session: Any, count_sub_transactions: bool
 ) -> dict[str, Any]:
@@ -2139,6 +2154,7 @@ async def _budget_to_dict(
         "id": str(budget.id),
         "wallet_id": str(budget.wallet_id) if budget.wallet_id else None,
         "category_id": str(budget.category_id) if budget.category_id else None,
+        "excluded_category_ids": [str(c) for c in budget.excluded_category_ids],
         "amount": budget.amount,
         "currency": budget.currency,
         "period": budget.period,
@@ -2159,7 +2175,7 @@ async def list_budgets() -> dict[str, Any]:
     Each budget includes spent, remaining, percentage_used, and is_over_budget for the
     current period, all in the budget's currency (other wallet currencies are converted at
     latest rates). A budget without wallet_id covers all wallets; without category_id
-    it covers all categories.
+    it covers all categories except those in excluded_category_ids.
     """
     user = await _get_authenticated_user()
     async for session in get_session():
@@ -2178,6 +2194,7 @@ class CreateBudgetInput:
     period: str
     wallet_id: str | None = None
     category_id: str | None = None
+    excluded_category_ids: list[str] | None = None
     currency: str | None = None
 
 
@@ -2191,6 +2208,8 @@ async def create_budget(params: CreateBudgetInput) -> dict[str, Any]:  # ruff: i
         params.period: "weekly" or "monthly".
         params.wallet_id: Optional wallet UUID to scope the budget to (all wallets if omitted).
         params.category_id: Optional category UUID to scope the budget to (all categories if omitted).
+        params.excluded_category_ids: Category UUIDs whose spending doesn't count toward an
+            all-categories budget (e.g. investments). Ignored when category_id is set.
         params.currency: Currency code of the amount (e.g. USD). Defaults to the wallet's
             currency, else the user's global currency.
     """
@@ -2225,6 +2244,15 @@ async def create_budget(params: CreateBudgetInput) -> dict[str, Any]:  # ruff: i
                 return {"error": "Category not found"}
             c_id = parsed_c
 
+        excluded: list[uuid.UUID] = []
+        if c_id is None and params.excluded_category_ids:
+            parsed_excluded = await _parse_owned_category_ids(
+                params.excluded_category_ids, user.id, session
+            )
+            if isinstance(parsed_excluded, str):
+                return {"error": parsed_excluded}
+            excluded = parsed_excluded
+
         currency = params.currency or budget_default_currency(user, wallet)
         if not currency:
             return {"error": "currency is required"}
@@ -2233,6 +2261,7 @@ async def create_budget(params: CreateBudgetInput) -> dict[str, Any]:  # ruff: i
             user_id=user.id,
             wallet_id=wallet.id if wallet else None,
             category_id=c_id,
+            excluded_category_ids=excluded,
             amount=params.amount,
             currency=currency.upper(),
             period=params.period,
@@ -2251,11 +2280,12 @@ class UpdateBudgetInput:
     period: str | None = None
     wallet_id: str | None = None
     category_id: str | None = None
+    excluded_category_ids: list[str] | None = None
     currency: str | None = None
 
 
 @mcp.tool(annotations=_ann("Update Budget", destructive=True, idempotent=True))
-async def update_budget(params: UpdateBudgetInput) -> dict[str, Any]:  # ruff: ignore[too-many-return-statements, too-many-branches]
+async def update_budget(params: UpdateBudgetInput) -> dict[str, Any]:  # ruff: ignore[too-many-return-statements, too-many-branches, complex-structure]
     """
     Update a budget. Only provided fields are changed.
 
@@ -2268,6 +2298,9 @@ async def update_budget(params: UpdateBudgetInput) -> dict[str, Any]:  # ruff: i
         params.period: New period: "weekly" or "monthly".
         params.wallet_id: New wallet UUID to scope the budget to.
         params.category_id: New category UUID to scope the budget to.
+        params.excluded_category_ids: Replaces the categories excluded from an
+            all-categories budget; pass [] to exclude none. Cleared when the budget
+            has a category_id.
         params.currency: New currency code for the budget amount (e.g. USD).
     """
     user = await _get_authenticated_user()
@@ -2308,6 +2341,16 @@ async def update_budget(params: UpdateBudgetInput) -> dict[str, Any]:  # ruff: i
             if not cat_result.first():
                 return {"error": "Category not found"}
             budget.category_id = parsed_c
+
+        if params.excluded_category_ids is not None:
+            parsed_excluded = await _parse_owned_category_ids(
+                params.excluded_category_ids, user.id, session
+            )
+            if isinstance(parsed_excluded, str):
+                return {"error": parsed_excluded}
+            budget.excluded_category_ids = parsed_excluded
+        if budget.category_id is not None:
+            budget.excluded_category_ids = []
 
         if params.amount is not None:
             budget.amount = params.amount
