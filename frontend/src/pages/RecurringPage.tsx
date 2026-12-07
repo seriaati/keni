@@ -143,7 +143,7 @@ export function RecurringPage() {
 
   const getCategoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? 'Unknown';
 
-  const RecurringForm = () => (
+  const recurringForm = (
     <>
       <div className="input-group">
         <label className="input-label">{t('recurring.fieldType')}</label>
@@ -287,7 +287,7 @@ export function RecurringPage() {
           </>
         }
       >
-        <RecurringForm />
+        {recurringForm}
       </Modal>
 
       <Modal

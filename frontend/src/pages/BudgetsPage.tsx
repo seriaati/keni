@@ -133,7 +133,7 @@ export function BudgetsPage() {
   const getWalletName = (id: string | null) =>
     id ? (wallets.find((w) => w.id === id)?.name ?? 'Unknown') : null;
 
-  const BudgetForm = () => (
+  const budgetForm = (
     <>
       <div className="input-group">
         <label className="input-label">{t('budgets.fieldAmount')}</label>
@@ -327,7 +327,7 @@ export function BudgetsPage() {
           </>
         }
       >
-        <BudgetForm />
+        {budgetForm}
       </Modal>
 
       <Modal
