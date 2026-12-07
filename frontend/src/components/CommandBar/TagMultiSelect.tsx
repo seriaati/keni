@@ -4,6 +4,7 @@ import { Plus, Search, X } from 'lucide-react';
 import type { TagResponse } from '../../lib/types';
 import { useColor } from '../../lib/colors';
 import { isImeComposing } from '../../lib/utils';
+import { topLayerRef, useOverlayRoot } from '../../lib/overlay';
 
 export function TagMultiSelect({
   value,
@@ -19,6 +20,7 @@ export function TagMultiSelect({
   const [query, setQuery] = useState('');
   const [dropPos, setDropPos] = useState<{ top: number; left: number; width: number; openUp: boolean } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const overlayRoot = useOverlayRoot();
   const searchRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -111,14 +113,14 @@ export function TagMultiSelect({
       </button>
       {open && dropPos && createPortal(
         <div
-          ref={dropdownRef}
+          ref={topLayerRef(dropdownRef)}
+          popover="manual"
           style={{
             position: 'absolute',
             top: dropPos.openUp ? undefined : dropPos.top,
             bottom: dropPos.openUp ? window.innerHeight + window.scrollY - dropPos.top : undefined,
             left: dropPos.left,
             width: dropPos.width,
-            zIndex: 9999,
             background: 'var(--surface)',
             border: '1.5px solid var(--sand)',
             borderRadius: 'var(--radius)',
@@ -171,7 +173,7 @@ export function TagMultiSelect({
             )}
           </ul>
         </div>,
-        document.body,
+        overlayRoot,
       )}
     </div>
   );

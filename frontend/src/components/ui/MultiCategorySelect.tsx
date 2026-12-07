@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import type { CategoryResponse } from '../../lib/types';
 import { CategoryIcon } from '../../lib/categoryIcons';
+import { topLayerRef, useOverlayRoot } from '../../lib/overlay';
 
 interface MultiCategorySelectProps {
   value: string[];
@@ -34,6 +35,7 @@ export function MultiCategorySelect({
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [pos, setPos] = useState<DropdownPos | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const overlayRoot = useOverlayRoot();
   const searchRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -127,14 +129,14 @@ export function MultiCategorySelect({
 
   const dropdown = open && pos ? createPortal(
     <div
-      ref={dropdownRef}
+      ref={topLayerRef(dropdownRef)}
+      popover="manual"
       style={{
         position: 'absolute',
         top: pos.openUp ? undefined : pos.top,
         bottom: pos.openUp ? window.innerHeight + window.scrollY - pos.top : undefined,
         left: pos.left,
         width: Math.max(pos.width, 220),
-        zIndex: 9999,
         background: 'var(--surface)',
         border: '1.5px solid var(--sand)',
         borderRadius: 'var(--radius)',
@@ -196,7 +198,7 @@ export function MultiCategorySelect({
         })}
       </ul>
     </div>,
-    document.body,
+    overlayRoot,
   ) : null;
 
   return (

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { topLayerRef, useOverlayRoot } from '../../lib/overlay';
 import './Select.css';
 
 export interface SelectOption {
@@ -32,6 +33,7 @@ export function Select({ value, onChange, options, placeholder = 'Select…', di
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [pos, setPos] = useState<DropdownPos | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const overlayRoot = useOverlayRoot();
   const listRef = useRef<HTMLUListElement>(null);
 
   const selected = options.find((o) => o.value === value);
@@ -119,7 +121,8 @@ export function Select({ value, onChange, options, placeholder = 'Select…', di
 
   const dropdown = open && pos ? createPortal(
     <ul
-      ref={listRef}
+      ref={topLayerRef(listRef)}
+      popover="manual"
       role="listbox"
       className={`select-dropdown${pos.openUp ? ' select-dropdown-up' : ''}`}
       style={{
@@ -128,7 +131,6 @@ export function Select({ value, onChange, options, placeholder = 'Select…', di
         bottom: pos.openUp ? window.innerHeight + window.scrollY - pos.top : undefined,
         left: pos.left,
         width: pos.width,
-        zIndex: 9999,
       }}
     >
       {options.map((opt, i) => (
@@ -149,7 +151,7 @@ export function Select({ value, onChange, options, placeholder = 'Select…', di
         </li>
       ))}
     </ul>,
-    document.body,
+    overlayRoot,
   ) : null;
 
   return (

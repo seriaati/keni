@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
+import { topLayerRef, useOverlayRoot } from '../../lib/overlay';
 import './DatePicker.css';
 
 interface DatePickerProps {
@@ -55,6 +56,7 @@ export function DatePicker({ value, onChange, disabled = false, id }: DatePicker
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<PopupPos | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const overlayRoot = useOverlayRoot();
   const popupRef = useRef<HTMLDivElement>(null);
 
   const today = new Date();
@@ -139,14 +141,14 @@ export function DatePicker({ value, onChange, disabled = false, id }: DatePicker
 
   const popup = open && pos ? createPortal(
     <div
-      ref={popupRef}
+      ref={topLayerRef(popupRef)}
+      popover="manual"
       className={`dp-popup${pos.openUp ? ' dp-popup-up' : ''}`}
       style={{
         position: 'absolute',
         top: pos.openUp ? undefined : pos.top,
         bottom: pos.openUp ? window.innerHeight + window.scrollY - pos.top : undefined,
         left: pos.left,
-        zIndex: 9999,
       }}
     >
       <div className="dp-header">
@@ -195,7 +197,7 @@ export function DatePicker({ value, onChange, disabled = false, id }: DatePicker
         </button>
       </div>
     </div>,
-    document.body,
+    overlayRoot,
   ) : null;
 
   return (

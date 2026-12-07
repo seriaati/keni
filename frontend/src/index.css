@@ -6,6 +6,32 @@
   padding: 0;
 }
 
+/* Popovers here are floating panels that place and style themselves: drop the UA's centered, bordered box */
+:where([popover]) {
+  inset: auto;
+  width: auto;
+  height: auto;
+  border: none;
+  background: none;
+  color: inherit;
+  overflow: visible;
+}
+
+/* Without both, scrolling over the backdrop or inside a modal scrolls the page behind it */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Opening focuses the dialog itself; the global focus ring would outline the whole panel */
+dialog:focus-visible {
+  outline: none;
+}
+
 :root {
   --cream: oklch(97% 0.012 85);
   --cream-dark: oklch(93% 0.018 80);

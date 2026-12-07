@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search } from 'lucide-react';
+import { topLayerRef, useOverlayRoot } from '../../lib/overlay';
 import './SearchableSelect.css';
 
 export interface SelectOption {
@@ -42,6 +43,7 @@ export function SearchableSelect({
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [pos, setPos] = useState<DropdownPos | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const overlayRoot = useOverlayRoot();
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -165,6 +167,8 @@ export function SearchableSelect({
   const dropdown = open && pos
     ? createPortal(
         <div
+          ref={topLayerRef()}
+          popover="manual"
           className={`ss-dropdown${pos.openUp ? ' ss-dropdown-up' : ''}`}
           style={{
             position: 'absolute',
@@ -172,7 +176,6 @@ export function SearchableSelect({
             bottom: pos.openUp ? window.innerHeight + window.scrollY - pos.top : undefined,
             left: pos.left,
             width: pos.width,
-            zIndex: 9999,
           }}
         >
           <div className="ss-search-wrap">
@@ -210,7 +213,7 @@ export function SearchableSelect({
             )}
           </ul>
         </div>,
-        document.body,
+        overlayRoot,
       )
     : null;
 

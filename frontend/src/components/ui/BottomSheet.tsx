@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { OverlayRootContext, isOutside, useModalDialog } from '../../lib/overlay';
 
 interface BottomSheetProps {
   open: boolean;
@@ -10,8 +11,6 @@ interface BottomSheetProps {
 const CLOSE_MS = 260;
 const DISMISS_DISTANCE = 80;
 const DISMISS_VELOCITY = 0.5; // px/ms
-// Ignore backdrop clicks this soon after opening — they're the tail of the gesture that opened it
-const OPEN_GRACE_MS = 400;
 // Movement before deciding whether a touch is a sheet drag or a scroll/tap
 const SLOP = 8;
 
@@ -26,36 +25,36 @@ export function BottomSheet({ open, onClose, children }: BottomSheetProps) {
   const [mounted, setMounted] = useState(open);
   // Keep the last content around so it doesn't vanish during the exit animation
   const [content, setContent] = useState(children);
-  const [dragY, setDragY] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const drag = useRef<{ startX: number; startY: number; startT: number; scroller: HTMLElement | null; active: boolean } | null>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const openedAt = useRef(0);
 
   if (open && !mounted) setMounted(true);
   if (open && content !== children) setContent(children);
 
   useEffect(() => {
     if (open || !mounted) return;
-    const id = setTimeout(() => { setMounted(false); setDragY(0); }, CLOSE_MS);
+    const id = setTimeout(() => setMounted(false), CLOSE_MS);
     return () => clearTimeout(id);
   }, [open, mounted]);
 
-  useEffect(() => {
-    if (!open) return;
-    openedAt.current = performance.now();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-    document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
-    };
-  }, [open, onClose]);
+  if (!mounted) return null;
+
+  return <OpenBottomSheet open={open} onClose={onClose}>{open ? children : content}</OpenBottomSheet>;
+}
+
+// Mounted from opening until the exit animation ends; `open` is false while it slides out
+function OpenBottomSheet({ open, onClose, children }: BottomSheetProps) {
+  const [dialog, dialogRef] = useModalDialog();
+  const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ startX: number; startY: number; startT: number; scroller: HTMLElement | null; active: boolean } | null>(null);
+  const pressedBackdrop = useRef(false);
+
+  const close = () => { if (open) onClose(); };
+  const onBackdrop = (e: React.PointerEvent<HTMLDialogElement>) =>
+    e.target === e.currentTarget && isOutside(e, e.currentTarget);
 
   // Native listeners: touchmove must be non-passive to stop the content scrolling while the sheet is dragged
   useEffect(() => {
-    const el = sheetRef.current;
+    const el = dialog;
     if (!el) return;
     const onStart = (e: TouchEvent) => {
       const t = e.touches[0];
@@ -103,34 +102,33 @@ export function BottomSheet({ open, onClose, children }: BottomSheetProps) {
       el.removeEventListener('touchend', onEnd);
       el.removeEventListener('touchcancel', onEnd);
     };
-  }, [mounted, onClose]);
-
-  if (!mounted) return null;
+  }, [dialog, onClose]);
 
   return createPortal(
-    <>
-      <div
-        className="bottom-sheet-backdrop"
-        style={{ opacity: open ? 1 : 0, pointerEvents: open ? undefined : 'none' }}
-        onClick={(e) => { if (e.timeStamp - openedAt.current > OPEN_GRACE_MS) onClose(); }}
-      />
-      <div
-        ref={sheetRef}
-        className="bottom-sheet"
-        role="dialog"
-        aria-modal="true"
-        style={{
-          transform: open ? `translateY(${dragY}px)` : 'translateY(100%)',
-          transition: dragging ? 'none' : `transform ${CLOSE_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`,
-        }}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <div className="bottom-sheet-handle">
-          <span />
-        </div>
-        {open ? children : content}
-      </div>
-    </>,
+    <dialog
+      ref={dialogRef}
+      className={`bottom-sheet${open ? '' : ' bottom-sheet-closing'}`}
+      style={{
+        transform: open ? `translateY(${dragY}px)` : 'translateY(100%)',
+        transition: dragging ? 'none' : `transform ${CLOSE_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`,
+      }}
+      onCancel={(e) => { e.preventDefault(); close(); }}
+      // Keeps page-level Escape shortcuts (such as clearing a selection) from also firing
+      onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}
+      // Press and release both on the backdrop: the release of the long press that opened the sheet doesn't count
+      onPointerDown={(e) => { pressedBackdrop.current = onBackdrop(e); }}
+      onPointerUp={(e) => { if (pressedBackdrop.current && onBackdrop(e)) close(); }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {dialog && (
+        <OverlayRootContext value={dialog}>
+          <div className="bottom-sheet-handle">
+            <span />
+          </div>
+          {children}
+        </OverlayRootContext>
+      )}
+    </dialog>,
     document.body,
   );
 }

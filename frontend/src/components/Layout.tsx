@@ -39,6 +39,7 @@ import { getSharedPayload, clearSharedPayload } from '../lib/shareTarget';
 import { CMD_K, getInitials } from '../lib/utils';
 import { setThemePreference, useTheme, useThemePreference } from '../lib/theme';
 import { inApp, useAppShortcut, useBackButton, useShare } from '../lib/native';
+import { topDialog } from '../lib/overlay';
 import type { ThemePreference } from '../lib/theme';
 import './layout.css';
 
@@ -267,6 +268,12 @@ export function Layout() {
     // From the focused element, so a focused dropdown's own Escape handling runs too
     (document.activeElement ?? document.body).dispatchEvent(escape);
     if (escape.defaultPrevented) return true;
+    // A <dialog> ignores synthetic key events, so close it the way Escape would
+    const dialog = topDialog();
+    if (dialog) {
+      dialog.requestClose();
+      return true;
+    }
     if (canGoBack) navigate(-1);
     else if (location.pathname !== '/') navigate('/', { replace: true });
     else return false;
