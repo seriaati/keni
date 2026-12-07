@@ -12,7 +12,7 @@ import { Modal } from '../components/ui/Modal';
 import { CategorySelect } from '../components/ui/CategorySelect';
 import { MultiCategorySelect } from '../components/ui/MultiCategorySelect';
 import type { CategoryBrief, CategoryResponse, TransactionListResponse, TransactionResponse, TagResponse, TagBrief, WalletSummary } from '../lib/types';
-import { CMD_K, amountColor, fmt, fmtSigned, fmtRelative } from '../lib/utils';
+import { CMD_K, amountColor, fmt, fmtSigned, fmtRelative, isImeComposing } from '../lib/utils';
 import { CategoryIcon } from '../lib/categoryIcons';
 import { useColor } from '../lib/colors';
 import { getExchangeRate } from '../lib/fx';
@@ -683,7 +683,7 @@ export function WalletViewPage() {
                   value={newTagName}
                   onChange={(e) => setNewTagName(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); void handleCreateTag(); }
+                    if (e.key === 'Enter' && !isImeComposing(e.nativeEvent)) { e.preventDefault(); void handleCreateTag(); }
                     if (e.key === 'Escape') { setIsCreatingTag(false); setNewTagName(''); }
                   }}
                   onBlur={() => { if (!newTagName.trim()) { setIsCreatingTag(false); setNewTagName(''); } }}

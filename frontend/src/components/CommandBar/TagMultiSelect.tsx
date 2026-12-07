@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Plus, Search, X } from 'lucide-react';
 import type { TagResponse } from '../../lib/types';
 import { useColor } from '../../lib/colors';
+import { isImeComposing } from '../../lib/utils';
 
 export function TagMultiSelect({
   value,
@@ -62,7 +63,7 @@ export function TagMultiSelect({
   }, [open]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !isImeComposing(e.nativeEvent)) {
       e.preventDefault();
       if (showCreate) { addTag(trimmed); }
       else if (filtered[0]) { addTag(filtered[0].name); }

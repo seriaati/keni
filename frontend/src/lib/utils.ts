@@ -142,6 +142,12 @@ export function getPeriodDays(period: DashboardPeriod): number {
   }
 }
 
+// Enter that confirms an IME candidate (Chinese, Japanese, Korean input) must not submit.
+// Safari reports isComposing false on that keydown (WebKit bug 165004), but keyCode is still 229.
+export function isImeComposing(e: KeyboardEvent): boolean {
+  return e.isComposing || e.keyCode === 229;
+}
+
 export function cn(...classes: (string | undefined | null | false)[]): string {
   return classes.filter(Boolean).join(' ');
 }

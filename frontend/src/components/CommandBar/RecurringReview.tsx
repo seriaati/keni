@@ -1,6 +1,6 @@
 import { Pencil, RefreshCw, WandSparkles, Wallet } from 'lucide-react';
 import type { CategoryResponse, TagResponse, WalletResponse } from '../../lib/types';
-import { fmt, FREQUENCIES } from '../../lib/utils';
+import { fmt, FREQUENCIES, isImeComposing } from '../../lib/utils';
 import { DatePicker } from '../ui/DatePicker';
 import { Select } from '../ui/Select';
 import { CategorySelect } from '../ui/CategorySelect';
@@ -81,7 +81,7 @@ export function RecurringReview({
                 type="number"
                 value={recurring._editAmount}
                 onChange={(e) => onChange({ ...recurring, _editAmount: e.target.value })}
-                onKeyDown={(e) => { if (e.key === 'Enter') commit(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e.nativeEvent)) commit(); }}
                 style={{ ...inputStyle, fontSize: 16, fontFamily: 'var(--font-display)' }}
                 autoFocus
               />

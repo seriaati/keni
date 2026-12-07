@@ -22,7 +22,7 @@ import { expenses as expensesApi, recurring as recurringApi, categories as categ
 import { useWallet } from '../../contexts/WalletContext';
 import { useToast } from '../ui/Toast';
 import type { AIParseResponse, CategoryResponse, TagResponse, WalletResponse } from '../../lib/types';
-import { groupContribution, localDateStr } from '../../lib/utils';
+import { groupContribution, isImeComposing, localDateStr } from '../../lib/utils';
 import { NAV_ITEMS_STATIC, looksLikeExpense, makeEditable, commitEditable, makeEditableRecurring } from './utils';
 import { SingleReview } from './SingleReview';
 import { MultipleReview } from './MultipleReview';
@@ -917,7 +917,7 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
                     return;
                   }
                 }
-                if (e.key === 'Enter' && mode === 'review' && !e.nativeEvent.isComposing) {
+                if (e.key === 'Enter' && mode === 'review' && !isImeComposing(e.nativeEvent)) {
                   e.preventDefault();
                   if (text !== parsedText) handleSubmit();
                   else saveReview();

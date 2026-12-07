@@ -5,6 +5,7 @@ import { marked } from 'marked';
 import { chat as chatApi } from '../lib/api';
 import { useToast } from '../components/ui/Toast';
 import { useIsMobile } from '../lib/useIsMobile';
+import { isImeComposing } from '../lib/utils';
 
 interface Message {
   id: string;
@@ -57,7 +58,7 @@ export function ChatPage() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !isImeComposing(e.nativeEvent)) {
       e.preventDefault();
       send(input);
     }

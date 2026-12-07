@@ -1,7 +1,7 @@
 import { memo, useRef } from 'react';
 import { Pencil, TrendingDown, TrendingUp, Trash2, WandSparkles, Wallet } from 'lucide-react';
 import type { CategoryResponse, TagResponse, WalletResponse } from '../../lib/types';
-import { fmt, fmtDate, localDateStr } from '../../lib/utils';
+import { fmt, fmtDate, isImeComposing, localDateStr } from '../../lib/utils';
 import { DatePicker } from '../ui/DatePicker';
 import { Select } from '../ui/Select';
 import { CategorySelect } from '../ui/CategorySelect';
@@ -125,7 +125,7 @@ export const ExpenseCard = memo(function ExpenseCard({
               type="number"
               value={expense._editAmount}
               onChange={(e) => onChange({ ...expense, _editAmount: e.target.value })}
-              onKeyDown={(e) => { if (e.key === 'Enter') commit(); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !isImeComposing(e.nativeEvent)) commit(); }}
               style={{ ...inputStyle, fontSize: 16, fontFamily: 'var(--font-display)' }}
             />
           ) : (
