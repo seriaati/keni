@@ -93,7 +93,7 @@ function toParams(start: Date, end: Date) {
 }
 
 function cumulativeByOffset(byDay: { day: string; total: number }[], start: Date) {
-  const sorted = [...byDay].sort((a, b) => a.day.localeCompare(b.day));
+  const sorted = byDay.toSorted((a, b) => a.day.localeCompare(b.day));
   const startOnly = new Date(start.getFullYear(), start.getMonth(), start.getDate());
   let run = 0;
   const out = new Map<number, number>();

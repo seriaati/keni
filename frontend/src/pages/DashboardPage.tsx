@@ -445,7 +445,7 @@ export function DashboardPage() {
               <div className="skeleton" style={{ height: 220, borderRadius: 12 }} />
             ) : spendingSummary && spendingSummary.by_category.length > 0 ? (
               (() => {
-                const sorted = [...spendingSummary.by_category].sort((a, b) => b.total - a.total);
+                const sorted = spendingSummary.by_category.toSorted((a, b) => b.total - a.total);
                 const total = sorted.reduce((s, c) => s + c.total, 0);
                 const displayed = categoryExpanded ? sorted : sorted.slice(0, 3);
                 return (
@@ -562,7 +562,7 @@ export function DashboardPage() {
                 </div>
               ) : (
                 (() => {
-                  const sorted = [...incomeSummary!.income_by_category].sort((a, b) => b.total - a.total);
+                  const sorted = incomeSummary!.income_by_category.toSorted((a, b) => b.total - a.total);
                   const total = sorted.reduce((s, c) => s + c.total, 0);
                   const displayed = incomeCategoryExpanded ? sorted : sorted.slice(0, 3);
                   return (
