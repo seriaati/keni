@@ -14,7 +14,9 @@ export function useOverlayRoot(): HTMLElement {
 export function topLayerRef<T extends HTMLElement>(ref?: RefObject<T | null>) {
   return (el: T | null) => {
     if (ref) ref.current = el;
-    if (el && !el.matches(':popover-open')) el.showPopover();
+    // Disconnected when portaled into a dialog that closed in the same commit (a toast shown
+    // on submit); showPopover would throw. The portal moves to the next root and shows there.
+    if (el?.isConnected && !el.matches(':popover-open')) el.showPopover();
   };
 }
 
