@@ -10,7 +10,6 @@
     "failed": "Failed",
     "unknown": "Unknown",
     "overall": "Overall",
-    "review": "Review",
     "remove": "Remove",
     "dismiss": "Dismiss",
     "close": "Close",
@@ -141,15 +140,7 @@
     "total": "Total",
     "noData": "No data yet this month.",
     "showLess": "Show less",
-    "showMore": "+{{count}} more",
-    "budgetExceeded_one": "1 budget exceeded",
-    "budgetExceeded_other": "{{count}} budgets exceeded",
-    "budgetNear_one": "1 budget near limit",
-    "budgetNear_other": "{{count}} budgets near limit",
-    "budgetOverLimit": "{{names}} {{verb}} over the spending limit this {{period}}.",
-    "budgetNearLimit": "{{names}} {{verb}} above 80% of the spending limit.",
-    "verbIs": "is",
-    "verbAre": "are"
+    "showMore": "+{{count}} more"
   },
   "wallets": {
     "title": "Wallets",

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ArrowRight, ChevronDown, Wallet } from 'lucide-react';
+import { ArrowRight, ChevronDown, Wallet } from 'lucide-react';
 import { PieChart, Pie, Sector, ResponsiveContainer, Tooltip } from 'recharts';
 import { expenses as expensesApi, budgets as budgetsApi, categories as categoriesApi } from '../lib/api';
 import { useWallet } from '../contexts/WalletContext';
@@ -172,70 +172,8 @@ export function DashboardPage() {
   const goToCategory = (categoryId: string, period: DashboardPeriod, type: 'expense' | 'income') =>
     goToTransactions([categoryId], getPeriodDateRange(period), type);
 
-  const overBudget = budgets.filter((b) => b.is_over_budget);
-  const nearLimit = budgets.filter((b) => !b.is_over_budget && b.percentage_used >= 80);
-
   return (
     <div className="animate-fade-in">
-      {!loading && overBudget.length > 0 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 12,
-          background: 'var(--rose-tint)',
-          border: '1.5px solid var(--rose-light)',
-          borderLeft: '4px solid var(--rose)',
-          borderRadius: 12,
-          padding: '14px 16px',
-          marginBottom: 24,
-        }}>
-          <AlertTriangle size={18} style={{ color: 'var(--rose)', flexShrink: 0, marginTop: 1 }} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--rose)', marginBottom: 2 }}>
-              {t('dashboard.budgetExceeded', { count: overBudget.length })}
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--ink-mid)' }}>
-              {t('dashboard.budgetOverLimit', {
-                names: overBudget.map((b) => getCategoryName(b.category_id) ?? t('common.overall')).join(', '),
-                verb: overBudget.length === 1 ? t('dashboard.verbIs') : t('dashboard.verbAre'),
-                period: overBudget[0].period,
-              })}
-            </div>
-          </div>
-          <Link to="/budgets" style={{ fontSize: 13, color: 'var(--rose)', fontWeight: 500, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
-            {t('common.review')} <ArrowRight size={13} />
-          </Link>
-        </div>
-      )}
-      {!loading && overBudget.length === 0 && nearLimit.length > 0 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 12,
-          background: 'var(--amber-tint)',
-          border: '1.5px solid var(--amber-light)',
-          borderLeft: '4px solid var(--amber)',
-          borderRadius: 12,
-          padding: '14px 16px',
-          marginBottom: 24,
-        }}>
-          <AlertTriangle size={18} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: 1 }} />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--amber-text)', marginBottom: 2 }}>
-              {t('dashboard.budgetNear', { count: nearLimit.length })}
-            </div>
-            <div style={{ fontSize: 13, color: 'var(--ink-mid)' }}>
-              {t('dashboard.budgetNearLimit', {
-                names: nearLimit.map((b) => getCategoryName(b.category_id) ?? t('common.overall')).join(', '),
-                verb: nearLimit.length === 1 ? t('dashboard.verbIs') : t('dashboard.verbAre'),
-              })}
-            </div>
-          </div>
-          <Link to="/budgets" style={{ fontSize: 13, color: 'var(--amber-text)', fontWeight: 500, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
-            {t('common.review')} <ArrowRight size={13} />
-          </Link>
-        </div>
-      )}
       <div style={{ marginBottom: 32 }}>
         <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(26px, 4vw, 36px)', color: 'var(--ink)', fontStyle: 'italic' }}>
           {greeting()}{name ? `, ${name}` : ''}.

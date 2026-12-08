@@ -10,7 +10,6 @@
     "failed": "失敗",
     "unknown": "未知",
     "overall": "總計",
-    "review": "檢視",
     "remove": "移除",
     "dismiss": "關閉",
     "close": "關閉",
@@ -141,15 +140,7 @@
     "total": "總計",
     "noData": "本月尚無數據。",
     "showLess": "收起",
-    "showMore": "+{{count}} 項",
-    "budgetExceeded_one": "1 個預算已超支",
-    "budgetExceeded_other": "{{count}} 個預算已超支",
-    "budgetNear_one": "1 個預算接近上限",
-    "budgetNear_other": "{{count}} 個預算接近上限",
-    "budgetOverLimit": "{{names}} {{verb}} 超過本{{period}}的消費上限。",
-    "budgetNearLimit": "{{names}} {{verb}} 已超過消費上限的 80%。",
-    "verbIs": "已",
-    "verbAre": "已"
+    "showMore": "+{{count}} 項"
   },
   "wallets": {
     "title": "錢包",
