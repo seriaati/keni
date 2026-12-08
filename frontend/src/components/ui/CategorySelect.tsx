@@ -12,6 +12,8 @@ interface CategorySelectProps {
   onCreate?: (name: string) => void | Promise<void>;
   matchBy?: 'id' | 'name';
   size?: 'sm' | 'md';
+  /** Extra first item for "no category"; shown as selected when no category matches `value`. */
+  noneOption?: { label: string; onSelect: () => void };
 }
 
 const DROPDOWN_MAX_H = 260;
@@ -31,6 +33,7 @@ export function CategorySelect({
   onCreate,
   matchBy = 'id',
   size = 'md',
+  noneOption,
 }: CategorySelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -53,7 +56,9 @@ export function CategorySelect({
     : categories;
   const exactMatch = categories.some((c) => c.name.toLowerCase() === trimmed.toLowerCase());
   const showCreate = trimmed.length > 0 && !exactMatch && !!onCreate;
-  const totalItems = filtered.length + (showCreate ? 1 : 0);
+  const showNone = !!noneOption && !trimmed;
+  const offset = showNone ? 1 : 0;
+  const totalItems = offset + filtered.length + (showCreate ? 1 : 0);
 
   const measure = () => {
     if (!triggerRef.current) return;
@@ -127,8 +132,11 @@ export function CategorySelect({
         break;
       case 'Enter':
         e.preventDefault();
-        if (focusedIndex < filtered.length) {
-          const cat = filtered[focusedIndex];
+        if (showNone && focusedIndex === 0) {
+          noneOption.onSelect();
+          setOpen(false);
+        } else if (focusedIndex < offset + filtered.length) {
+          const cat = filtered[focusedIndex - offset];
           if (cat) { onSelect(cat); setOpen(false); }
         } else if (showCreate) {
           void handleCreate();
@@ -175,10 +183,31 @@ export function CategorySelect({
         />
       </div>
       <ul ref={listRef} style={{ listStyle: 'none', padding: 4, maxHeight: 200, overflowY: 'auto', margin: 0 }}>
-        {filtered.length === 0 && !showCreate && (
+        {showNone && (
+          <li
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '7px 10px',
+              borderRadius: 'calc(var(--radius) - 4px)',
+              fontSize: 13,
+              cursor: 'pointer',
+              background: focusedIndex === 0 ? 'var(--cream-dark)' : 'transparent',
+              transition: 'background 0.1s',
+            }}
+            onMouseEnter={() => setFocusedIndex(0)}
+            onMouseDown={(e) => { e.preventDefault(); noneOption.onSelect(); setOpen(false); }}
+          >
+            <span style={{ flex: 1, color: selected ? 'var(--ink)' : 'var(--forest)' }}>{noneOption.label}</span>
+            {!selected && <Check size={13} style={{ color: 'var(--forest)', flexShrink: 0 }} />}
+          </li>
+        )}
+        {filtered.length === 0 && !showCreate && !showNone && (
           <li style={{ padding: '10px', fontSize: 13, color: 'var(--ink-faint)', textAlign: 'center' }}>No results</li>
         )}
-        {filtered.map((cat, i) => {
+        {filtered.map((cat, idx) => {
+          const i = idx + offset;
           const isSelected = matchBy === 'id' ? cat.id === value : cat.name === value;
           return (
             <li
@@ -213,13 +242,13 @@ export function CategorySelect({
               borderRadius: 'calc(var(--radius) - 4px)',
               fontSize: 13,
               cursor: creating ? 'not-allowed' : 'pointer',
-              background: focusedIndex === filtered.length ? 'var(--cream-dark)' : 'transparent',
+              background: focusedIndex === offset + filtered.length ? 'var(--cream-dark)' : 'transparent',
               transition: 'background 0.1s',
               color: 'var(--forest)',
               fontWeight: 500,
               opacity: creating ? 0.6 : 1,
             }}
-            onMouseEnter={() => setFocusedIndex(filtered.length)}
+            onMouseEnter={() => setFocusedIndex(offset + filtered.length)}
             onMouseDown={(e) => { e.preventDefault(); void handleCreate(); }}
           >
             <Plus size={13} style={{ flexShrink: 0 }} />
@@ -249,7 +278,7 @@ export function CategorySelect({
           fontWeight: 500,
           background: 'var(--surface)',
           border: isSm ? '1px solid var(--sand)' : '1.5px solid var(--sand)',
-          color: value ? 'var(--ink)' : 'var(--ink-faint)',
+          color: value || noneOption ? 'var(--ink)' : 'var(--ink-faint)',
           cursor: 'pointer',
           textAlign: 'left',
         }}
@@ -257,7 +286,7 @@ export function CategorySelect({
         {selected ? (
           <CategoryIcon iconName={selected.icon} color={selected.color} size={11} containerSize={isSm ? 20 : 22} borderRadius={isSm ? 4 : 5} fallbackLetter={selected.name[0]} />
         ) : null}
-        <span style={{ flex: 1 }}>{selected ? selected.name : 'Select category…'}</span>
+        <span style={{ flex: 1 }}>{selected ? selected.name : noneOption ? noneOption.label : 'Select category…'}</span>
         <Search size={isSm ? 12 : 13} style={{ color: 'var(--ink-faint)', flexShrink: 0 }} />
       </button>
       {dropdown}

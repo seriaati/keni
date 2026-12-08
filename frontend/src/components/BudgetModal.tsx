@@ -4,6 +4,7 @@ import { budgets as budgetsApi } from '../lib/api';
 import { useToast } from './ui/Toast';
 import { Modal } from './ui/Modal';
 import { Select } from './ui/Select';
+import { CategorySelect } from './ui/CategorySelect';
 import { SearchableSelect } from './ui/SearchableSelect';
 import { MultiCategorySelect } from './ui/MultiCategorySelect';
 import { useAuth } from '../contexts/AuthContext';
@@ -143,10 +144,11 @@ export function BudgetModal({
       </div>
       <div className="input-group">
         <label className="input-label">{t('budgets.fieldCategory')}</label>
-        <Select
+        <CategorySelect
           value={form.category_id}
-          onChange={(v) => setForm({ ...form, category_id: v })}
-          options={[{ value: '', label: t('budgets.allCategories') }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
+          categories={categories}
+          onSelect={(cat) => setForm({ ...form, category_id: cat.id })}
+          noneOption={{ label: t('budgets.allCategories'), onSelect: () => setForm({ ...form, category_id: '' }) }}
         />
       </div>
       {!form.category_id && (
