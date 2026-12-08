@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import uuid
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.dependencies import get_current_user, get_db
+from app.dependencies import get_current_user, get_db, get_timezone
 from app.models.budget import Budget
 from app.models.category import Category
 from app.models.user import User
@@ -20,6 +21,7 @@ router = APIRouter(prefix="/api/budgets", tags=["budgets"])
 
 DbDep = Annotated[AsyncSession, Depends(get_db)]
 CurrentUser = Annotated[User, Depends(get_current_user)]
+UserTz = Annotated[ZoneInfo, Depends(get_timezone)]
 
 
 async def _get_budget_or_404(
@@ -64,10 +66,10 @@ async def _validate_excluded_categories(
 
 
 async def _to_response(
-    budget: Budget, session: AsyncSession, count_sub_transactions: bool
+    budget: Budget, session: AsyncSession, count_sub_transactions: bool, tz: ZoneInfo
 ) -> BudgetResponse:
     try:
-        spent = await compute_spent(budget, session, count_sub_transactions)
+        spent = await compute_spent(budget, session, count_sub_transactions, tz)
     except FxUnavailableError as e:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(e)) from e
     remaining = budget.amount - spent
@@ -92,7 +94,7 @@ async def _to_response(
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_budget(
-    body: BudgetCreate, current_user: CurrentUser, session: DbDep
+    body: BudgetCreate, current_user: CurrentUser, session: DbDep, tz: UserTz
 ) -> BudgetResponse:
     wallet = None
     if body.wallet_id is not None:
@@ -120,19 +122,23 @@ async def create_budget(
     session.add(budget)
     await session.commit()
     await session.refresh(budget)
-    return await _to_response(budget, session, current_user.count_sub_transactions)
+    return await _to_response(budget, session, current_user.count_sub_transactions, tz)
 
 
 @router.get("")
-async def list_budgets(current_user: CurrentUser, session: DbDep) -> list[BudgetResponse]:
+async def list_budgets(
+    current_user: CurrentUser, session: DbDep, tz: UserTz
+) -> list[BudgetResponse]:
     result = await session.exec(select(Budget).where(Budget.user_id == current_user.id))
     budgets = result.all()
-    return [await _to_response(b, session, current_user.count_sub_transactions) for b in budgets]
+    return [
+        await _to_response(b, session, current_user.count_sub_transactions, tz) for b in budgets
+    ]
 
 
 @router.patch("/{budget_id}")
 async def update_budget(
-    budget_id: uuid.UUID, body: BudgetUpdate, current_user: CurrentUser, session: DbDep
+    budget_id: uuid.UUID, body: BudgetUpdate, current_user: CurrentUser, session: DbDep, tz: UserTz
 ) -> BudgetResponse:
     budget = await _get_budget_or_404(budget_id, current_user.id, session)
 
@@ -159,7 +165,7 @@ async def update_budget(
     session.add(budget)
     await session.commit()
     await session.refresh(budget)
-    return await _to_response(budget, session, current_user.count_sub_transactions)
+    return await _to_response(budget, session, current_user.count_sub_transactions, tz)
 
 
 @router.delete("/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)

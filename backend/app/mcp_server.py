@@ -20,6 +20,7 @@ from sqlmodel import col, select
 
 from app.config import settings as app_settings
 from app.database import get_session
+from app.dependencies import resolve_timezone
 from app.models.budget import Budget
 from app.models.category import Category
 from app.models.recurring import RecurringTransaction
@@ -44,6 +45,8 @@ from app.services.transaction_group import (
 )
 
 if TYPE_CHECKING:
+    from zoneinfo import ZoneInfo
+
     from app.services.mcp_oauth_provider import KeniAccessToken
 
 _icons_dir = Path(__file__).parent / "icons"
@@ -2142,10 +2145,10 @@ async def _parse_owned_category_ids(
 
 
 async def _budget_to_dict(
-    budget: Budget, session: Any, count_sub_transactions: bool
+    budget: Budget, session: Any, count_sub_transactions: bool, tz: ZoneInfo
 ) -> dict[str, Any]:
     try:
-        spent = await compute_spent(budget, session, count_sub_transactions)
+        spent = await compute_spent(budget, session, count_sub_transactions, tz)
     except FxUnavailableError as e:
         return {"id": str(budget.id), "error": str(e)}
 
@@ -2182,7 +2185,10 @@ async def list_budgets() -> dict[str, Any]:
         result = await session.exec(select(Budget).where(Budget.user_id == user.id))
         return {
             "items": [
-                await _budget_to_dict(b, session, user.count_sub_transactions) for b in result.all()
+                await _budget_to_dict(
+                    b, session, user.count_sub_transactions, resolve_timezone(user.timezone)
+                )
+                for b in result.all()
             ]
         }
     return {"error": "Database error"}
@@ -2269,7 +2275,9 @@ async def create_budget(params: CreateBudgetInput) -> dict[str, Any]:  # ruff: i
         session.add(budget)
         await session.commit()
         await session.refresh(budget)
-        return await _budget_to_dict(budget, session, user.count_sub_transactions)
+        return await _budget_to_dict(
+            budget, session, user.count_sub_transactions, resolve_timezone(user.timezone)
+        )
     return {"error": "Database error"}
 
 
@@ -2362,7 +2370,9 @@ async def update_budget(params: UpdateBudgetInput) -> dict[str, Any]:  # ruff: i
         session.add(budget)
         await session.commit()
         await session.refresh(budget)
-        return await _budget_to_dict(budget, session, user.count_sub_transactions)
+        return await _budget_to_dict(
+            budget, session, user.count_sub_transactions, resolve_timezone(user.timezone)
+        )
     return {"error": "Database error"}
 
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func
@@ -15,17 +15,18 @@ from app.services.transaction_group import counted_filter
 
 if TYPE_CHECKING:
     import uuid
+    from zoneinfo import ZoneInfo
 
     from sqlmodel.ext.asyncio.session import AsyncSession
 
     from app.models.user import User
 
 
-def period_start(period: str) -> datetime:
-    now = datetime.now(UTC)
-    if period == "weekly":
-        return now - timedelta(days=now.weekday())
-    return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+def period_start(period: str, tz: ZoneInfo) -> datetime:
+    """Local midnight in ``tz`` on this Monday (weekly) or the 1st (monthly)."""
+    today = datetime.now(tz).date()
+    start = today - timedelta(days=today.weekday()) if period == "weekly" else today.replace(day=1)
+    return datetime.combine(start, time.min, tzinfo=tz)
 
 
 def default_currency(user: User, wallet: Wallet | None) -> str | None:
@@ -35,7 +36,7 @@ def default_currency(user: User, wallet: Wallet | None) -> str | None:
 
 
 async def compute_spent(
-    budget: Budget, session: AsyncSession, count_sub_transactions: bool
+    budget: Budget, session: AsyncSession, count_sub_transactions: bool, tz: ZoneInfo
 ) -> float:
     """Expenses in the current period, converted to ``budget.currency`` at latest rates.
 
@@ -46,7 +47,7 @@ async def compute_spent(
         .join(Wallet, col(Transaction.wallet_id) == col(Wallet.id))
         .where(
             Wallet.user_id == budget.user_id,
-            col(Transaction.date) >= period_start(budget.period),
+            col(Transaction.date) >= period_start(budget.period, tz),
             Transaction.type == "expense",
             counted_filter(count_sub_transactions),
         )

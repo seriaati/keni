@@ -96,7 +96,7 @@ class DateRange:
     tz: ZoneInfo
 
 
-def _resolve_timezone(*names: str | None) -> ZoneInfo:
+def resolve_timezone(*names: str | None) -> ZoneInfo:
     for name in names:
         if not name:
             continue
@@ -123,6 +123,14 @@ def _parse_date_bound(value: str | None, tz: ZoneInfo, *, end: bool) -> datetime
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=tz)
 
 
+def get_timezone(
+    current_user: Annotated[User, Depends(get_current_user)],
+    x_timezone: Annotated[str | None, Header()] = None,
+) -> ZoneInfo:
+    """Browser timezone (X-Timezone) wins over the profile timezone, as in get_date_range."""
+    return resolve_timezone(x_timezone, current_user.timezone)
+
+
 def get_date_range(
     current_user: Annotated[User, Depends(get_current_user)],
     start_date: Annotated[str | None, Query()] = None,
@@ -134,7 +142,7 @@ def get_date_range(
     Browser timezone (X-Timezone) wins over the profile timezone so that filter
     boundaries and day buckets match how the frontend renders transaction dates.
     """
-    tz = _resolve_timezone(x_timezone, current_user.timezone)
+    tz = resolve_timezone(x_timezone, current_user.timezone)
     return DateRange(
         start=_parse_date_bound(start_date, tz, end=False),
         end=_parse_date_bound(end_date, tz, end=True),
