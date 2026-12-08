@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Pencil } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 
 export interface EditContextMenuState<T> {
   x: number;
@@ -24,20 +24,63 @@ export function useEditContextMenu<T>() {
 const MENU_WIDTH = 180;
 const MARGIN = 8;
 
+function MenuItem({
+  icon,
+  label,
+  danger,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <button
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 9,
+        width: '100%',
+        padding: '7px 10px',
+        border: 'none',
+        borderRadius: 'calc(var(--radius) - 4px)',
+        background: hovered ? 'var(--cream)' : 'transparent',
+        fontSize: 13,
+        fontFamily: 'var(--font-body)',
+        color: danger ? 'var(--rose)' : 'var(--ink)',
+        cursor: 'pointer',
+        textAlign: 'left',
+        transition: 'background 0.1s',
+      }}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={onClick}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
 export function EditContextMenu({
   state,
   label,
   onEdit,
+  deleteLabel,
+  onDelete,
   onClose,
 }: {
   state: { x: number; y: number } | null;
   label: string;
   onEdit: () => void;
+  deleteLabel?: string;
+  onDelete?: () => void;
   onClose: () => void;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const [hovered, setHovered] = useState(false);
 
   // Clamp menu position to the viewport
   useLayoutEffect(() => {
@@ -92,30 +135,19 @@ export function EditContextMenu({
       }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <button
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 9,
-          width: '100%',
-          padding: '7px 10px',
-          border: 'none',
-          borderRadius: 'calc(var(--radius) - 4px)',
-          background: hovered ? 'var(--cream)' : 'transparent',
-          fontSize: 13,
-          fontFamily: 'var(--font-body)',
-          color: 'var(--ink)',
-          cursor: 'pointer',
-          textAlign: 'left',
-          transition: 'background 0.1s',
-        }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+      <MenuItem
+        icon={<Pencil size={14} style={{ color: 'var(--ink-light)', flexShrink: 0 }} />}
+        label={label}
         onClick={() => { onClose(); onEdit(); }}
-      >
-        <Pencil size={14} style={{ color: 'var(--ink-light)', flexShrink: 0 }} />
-        {label}
-      </button>
+      />
+      {onDelete && deleteLabel && (
+        <MenuItem
+          icon={<Trash2 size={14} style={{ flexShrink: 0 }} />}
+          label={deleteLabel}
+          danger
+          onClick={() => { onClose(); onDelete(); }}
+        />
+      )}
     </div>,
     document.body,
   );

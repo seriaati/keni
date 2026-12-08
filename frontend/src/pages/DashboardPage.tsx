@@ -16,6 +16,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { TransactionContextMenu, useTransactionContextMenu } from '../components/TransactionContextMenu';
 import { EditContextMenu, useEditContextMenu } from '../components/EditContextMenu';
 import { CategoryModal } from '../components/CategoryModal';
+import { BudgetModal, DeleteBudgetModal } from '../components/BudgetModal';
 import { useIsMobile } from '../lib/useIsMobile';
 import { TransactionMeta } from '../components/TransactionMeta';
 
@@ -33,7 +34,7 @@ export function DashboardPage() {
   const { t } = useTranslation();
   const color = useColor();
   const { user } = useAuth();
-  const { activeWallet } = useWallet();
+  const { activeWallet, wallets } = useWallet();
   const { expenseAddedKey } = useOutletContext<LayoutOutletContext>();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -60,6 +61,9 @@ export function DashboardPage() {
   const ctxMenu = useTransactionContextMenu();
   const catMenu = useEditContextMenu<CategoryBrief>();
   const [editCategory, setEditCategory] = useState<CategoryBrief | null>(null);
+  const budgetMenu = useEditContextMenu<BudgetResponse>();
+  const [editBudget, setEditBudget] = useState<BudgetResponse | null>(null);
+  const [deleteBudget, setDeleteBudget] = useState<BudgetResponse | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   // Full reload: wallet change, new transaction added, or context-menu mutation
@@ -234,6 +238,7 @@ export function DashboardPage() {
                   <Link
                     key={b.id}
                     to="/budgets"
+                    onContextMenu={(e) => budgetMenu.open(e, b)}
                     style={{
                       display: 'block',
                       background: 'var(--surface)',
@@ -590,6 +595,27 @@ export function DashboardPage() {
         category={editCategory}
         onClose={() => setEditCategory(null)}
         onSaved={() => setRefreshKey((k) => k + 1)}
+      />
+      <EditContextMenu
+        state={budgetMenu.state}
+        label={t('budgets.modalEditTitle')}
+        onEdit={() => setEditBudget(budgetMenu.state?.item ?? null)}
+        deleteLabel={t('budgets.deleteTitle')}
+        onDelete={() => setDeleteBudget(budgetMenu.state?.item ?? null)}
+        onClose={budgetMenu.close}
+      />
+      <BudgetModal
+        open={!!editBudget}
+        budget={editBudget}
+        categories={categories}
+        wallets={wallets}
+        onClose={() => setEditBudget(null)}
+        onSaved={() => setRefreshKey((k) => k + 1)}
+      />
+      <DeleteBudgetModal
+        budget={deleteBudget}
+        onClose={() => setDeleteBudget(null)}
+        onDeleted={() => setRefreshKey((k) => k + 1)}
       />
     </div>
   );

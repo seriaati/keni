@@ -3,19 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Plus, Pencil, Trash2, TrendingUp } from 'lucide-react';
 import { budgets as budgetsApi, categories as categoriesApi, wallets as walletsApi } from '../lib/api';
 import { useToast } from '../components/ui/Toast';
-import { Modal } from '../components/ui/Modal';
-import { Select } from '../components/ui/Select';
-import { SearchableSelect } from '../components/ui/SearchableSelect';
-import { MultiCategorySelect } from '../components/ui/MultiCategorySelect';
-import { useAuth } from '../contexts/AuthContext';
-import { getSupportedCurrencies } from '../lib/fx';
+import { BudgetModal, DeleteBudgetModal } from '../components/BudgetModal';
+import { EditContextMenu, useEditContextMenu } from '../components/EditContextMenu';
 import type { BudgetResponse, CategoryResponse, WalletResponse } from '../lib/types';
 import { fmt } from '../lib/utils';
 
 export function BudgetsPage() {
   const { t } = useTranslation();
   const toast = useToast();
-  const { user } = useAuth();
   const [budgets, setBudgets] = useState<BudgetResponse[]>([]);
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [wallets, setWallets] = useState<WalletResponse[]>([]);
@@ -23,17 +18,7 @@ export function BudgetsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [editBudget, setEditBudget] = useState<BudgetResponse | null>(null);
   const [deleteBudget, setDeleteBudget] = useState<BudgetResponse | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [currencies, setCurrencies] = useState<string[]>([]);
-
-  const [form, setForm] = useState({
-    amount: '',
-    period: 'monthly' as 'weekly' | 'monthly',
-    category_id: '',
-    excluded_category_ids: [] as string[],
-    wallet_id: '',
-    currency: '',
-  });
+  const budgetMenu = useEditContextMenu<BudgetResponse>();
 
   const load = async () => {
     setLoading(true);
@@ -51,80 +36,11 @@ export function BudgetsPage() {
 
   useEffect(() => {
     load();
-    getSupportedCurrencies().then(setCurrencies);
   }, []);
 
   const openCreate = () => {
-    setForm({
-      amount: '',
-      period: 'monthly',
-      category_id: '',
-      excluded_category_ids: [],
-      wallet_id: '',
-      currency: user?.global_currency ?? wallets[0]?.currency ?? 'USD',
-    });
+    setEditBudget(null);
     setShowCreate(true);
-  };
-
-  const openEdit = (b: BudgetResponse) => {
-    setForm({
-      amount: String(b.amount),
-      period: b.period,
-      category_id: b.category_id ?? '',
-      excluded_category_ids: b.excluded_category_ids,
-      wallet_id: b.wallet_id ?? '',
-      currency: b.currency,
-    });
-    setEditBudget(b);
-  };
-
-  const handleSave = async () => {
-    if (!form.amount) return;
-    setSaving(true);
-    try {
-      const data = {
-        amount: Number(form.amount),
-        period: form.period,
-        category_id: form.category_id || undefined,
-        excluded_category_ids: form.category_id ? [] : form.excluded_category_ids,
-        wallet_id: form.wallet_id || undefined,
-        currency: form.currency,
-      };
-      if (editBudget) {
-        // null, not undefined: JSON drops undefined keys, so the PATCH could never clear the scope
-        await budgetsApi.update(editBudget.id, {
-          ...data,
-          category_id: form.category_id || null,
-          wallet_id: form.wallet_id || null,
-        });
-        toast(t('budgets.toastUpdated'), 'success');
-        setEditBudget(null);
-      } else {
-        await budgetsApi.create(data);
-        toast(t('budgets.toastCreated'), 'success');
-        setShowCreate(false);
-      }
-      await load();
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Failed', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!deleteBudget) return;
-    setSaving(true);
-    try {
-      await budgetsApi.delete(deleteBudget.id);
-      toast(t('budgets.toastDeleted'), 'success');
-      setDeleteBudget(null);
-      await load();
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Failed', 'error');
-    } finally {
-      setSaving(false);
-    }
   };
 
   const getCategoryName = (id: string | null) =>
@@ -132,74 +48,6 @@ export function BudgetsPage() {
 
   const getWalletName = (id: string | null) =>
     id ? (wallets.find((w) => w.id === id)?.name ?? 'Unknown') : null;
-
-  const budgetForm = (
-    <>
-      <div className="input-group">
-        <label className="input-label">{t('budgets.fieldAmount')}</label>
-        <input
-          className="input"
-          type="number"
-          step="0.01"
-          placeholder="0.00"
-          value={form.amount}
-          onChange={(e) => setForm({ ...form, amount: e.target.value })}
-          autoFocus
-        />
-      </div>
-      <div className="input-group">
-        <label className="input-label">{t('budgets.fieldPeriod')}</label>
-        <Select
-          value={form.period}
-          onChange={(v) => setForm({ ...form, period: v as 'weekly' | 'monthly' })}
-          options={[{ value: 'weekly', label: t('budgets.periodWeekly') }, { value: 'monthly', label: t('budgets.periodMonthly') }]}
-        />
-      </div>
-      <div className="input-group">
-        <label className="input-label">{t('budgets.fieldCategory')}</label>
-        <Select
-          value={form.category_id}
-          onChange={(v) => setForm({ ...form, category_id: v })}
-          options={[{ value: '', label: t('budgets.allCategories') }, ...categories.map((c) => ({ value: c.id, label: c.name }))]}
-        />
-      </div>
-      {!form.category_id && (
-        <div className="input-group">
-          <label className="input-label">{t('budgets.fieldExclude')}</label>
-          <MultiCategorySelect
-            value={form.excluded_category_ids}
-            categories={categories}
-            onChange={(ids) => setForm({ ...form, excluded_category_ids: ids })}
-            placeholder={t('budgets.excludeNone')}
-            fullWidth
-          />
-          <span className="input-hint">{t('budgets.excludeHint')}</span>
-        </div>
-      )}
-      <div className="input-group">
-        <label className="input-label">{t('budgets.fieldWallet')}</label>
-        <Select
-          value={form.wallet_id}
-          onChange={(v) => setForm({
-            ...form,
-            wallet_id: v,
-            currency: wallets.find((w) => w.id === v)?.currency ?? form.currency,
-          })}
-          options={[{ value: '', label: t('budgets.allWallets') }, ...wallets.map((w) => ({ value: w.id, label: w.name }))]}
-        />
-      </div>
-      <div className="input-group">
-        <label className="input-label">{t('budgets.fieldCurrency')}</label>
-        <SearchableSelect
-          value={form.currency}
-          onChange={(v) => setForm({ ...form, currency: v })}
-          options={currencies.map((c) => ({ value: c, label: c }))}
-          searchPlaceholder={t('wallets.currencySearchPlaceholder')}
-        />
-        <span className="input-hint">{t('budgets.currencyHint')}</span>
-      </div>
-    </>
-  );
 
   return (
     <div className="animate-fade-in">
@@ -238,6 +86,7 @@ export function BudgetsPage() {
             return (
               <div
                 key={b.id}
+                onContextMenu={(e) => budgetMenu.open(e, b)}
                 style={{
                   background: 'var(--surface)',
                   borderRadius: 16,
@@ -276,7 +125,7 @@ export function BudgetsPage() {
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: 4 }}>
-                    <button className="icon-btn" onClick={() => openEdit(b)}><Pencil size={13} /></button>
+                    <button className="icon-btn" onClick={() => setEditBudget(b)}><Pencil size={13} /></button>
                     <button className="icon-btn" onClick={() => setDeleteBudget(b)} style={{ color: 'var(--rose)' }}><Trash2 size={13} /></button>
                   </div>
                 </div>
@@ -313,40 +162,23 @@ export function BudgetsPage() {
         </div>
       )}
 
-      <Modal
+      <BudgetModal
         open={showCreate || !!editBudget}
+        budget={editBudget}
+        categories={categories}
+        wallets={wallets}
         onClose={() => { setShowCreate(false); setEditBudget(null); }}
-        title={editBudget ? t('budgets.modalEditTitle') : t('budgets.modalCreateTitle')}
-        footer={
-          <>
-            <button className="btn btn-secondary btn-md" onClick={() => { setShowCreate(false); setEditBudget(null); }}>{t('common.cancel')}</button>
-            <button className="btn btn-primary btn-md" onClick={handleSave} disabled={saving || !form.amount || !form.currency}>
-              {saving && <span className="btn-spinner" />}
-              {editBudget ? t('budgets.saveChanges') : t('budgets.createBudget')}
-            </button>
-          </>
-        }
-      >
-        {budgetForm}
-      </Modal>
-
-      <Modal
-        open={!!deleteBudget}
-        onClose={() => setDeleteBudget(null)}
-        title={t('budgets.deleteTitle')}
-        footer={
-          <>
-            <button className="btn btn-secondary btn-md" onClick={() => setDeleteBudget(null)}>{t('common.cancel')}</button>
-            <button className="btn btn-danger btn-md" onClick={handleDelete} disabled={saving}>
-              {saving && <span className="btn-spinner" />} {t('common.delete')}
-            </button>
-          </>
-        }
-      >
-        <p style={{ fontSize: 14, color: 'var(--ink-mid)' }}>
-          {t('budgets.deleteConfirm')}
-        </p>
-      </Modal>
+        onSaved={load}
+      />
+      <DeleteBudgetModal budget={deleteBudget} onClose={() => setDeleteBudget(null)} onDeleted={load} />
+      <EditContextMenu
+        state={budgetMenu.state}
+        label={t('budgets.modalEditTitle')}
+        onEdit={() => setEditBudget(budgetMenu.state?.item ?? null)}
+        deleteLabel={t('budgets.deleteTitle')}
+        onDelete={() => setDeleteBudget(budgetMenu.state?.item ?? null)}
+        onClose={budgetMenu.close}
+      />
     </div>
   );
 }
