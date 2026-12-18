@@ -505,7 +505,13 @@
     "toastGroupSaved": "群組交易已儲存！",
     "toastRecurringSaved": "定期交易已儲存！",
     "toastMultiSaved_one": "已儲存 {{count}} 筆交易！",
-    "toastMultiSaved_other": "已儲存 {{count}} 筆交易！"
+    "toastMultiSaved_other": "已儲存 {{count}} 筆交易！",
+    "cameraOpen": "拍照",
+    "cameraShutter": "拍照",
+    "cameraClose": "關閉相機",
+    "cameraDone_one": "使用 {{count}} 張照片",
+    "cameraDone_other": "使用 {{count}} 張照片",
+    "cameraDenied": "無法使用相機或存取遭拒"
   },
   "mcp": {
     "title": "MCP 整合",

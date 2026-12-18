@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
   ArrowRight,
+  Camera,
   Check,
   Crop,
   RotateCcw,
@@ -28,6 +29,7 @@ import { SingleReview } from './SingleReview';
 import { MultipleReview } from './MultipleReview';
 import { RecurringReview } from './RecurringReview';
 import { GroupReview } from './GroupReview';
+import { CameraCapture } from './CameraCapture';
 import type { CommandBarProps, EditableExpense, EditableRecurring, Mode } from './types';
 
 const MAX_IMAGE_DIM = 1568;
@@ -86,6 +88,8 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
   const [processingFiles, setProcessingFiles] = useState<ReadonlySet<File>>(new Set());
   const [saving, setSaving] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [hasCamera, setHasCamera] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [categories, setCategories] = useState<CategoryResponse[]>([]);
   const [allTags, setAllTags] = useState<TagResponse[]>([]);
   const [wallets, setWallets] = useState<WalletResponse[]>([]);
@@ -129,6 +133,7 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
     setSaving(false);
     setSelectedWalletId(null);
     setFileRotations([]);
+    setCameraOpen(false);
   }, []);
 
   // Files show right away from the original; downscaling swaps them in place (matched by identity) when done
@@ -168,6 +173,9 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
       categoriesApi.list().then(setCategories).catch(() => {});
       tagsApi.list().then(setAllTags).catch(() => {});
       walletsApi.list().then(setWallets).catch(() => {});
+      navigator.mediaDevices?.enumerateDevices()
+        .then((devices) => setHasCamera(devices.some((d) => d.kind === 'videoinput')))
+        .catch(() => {});
     }
   }, [open, initialPayload, reset, addFiles]); // a new payload while open replaces what it had
 
@@ -490,7 +498,8 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
   };
 
   const onEscape = useEffectEvent(() => {
-    if (enlargedPreviewIndex !== null) closeLightbox();
+    if (cameraOpen) setCameraOpen(false);
+    else if (enlargedPreviewIndex !== null) closeLightbox();
     else if (mode === 'review') setMode('input');
     else onClose();
   });
@@ -664,6 +673,13 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
 
   return (
     <>
+      {cameraOpen && (
+        <CameraCapture
+          onCapture={(file) => addFiles([file])}
+          onClose={() => setCameraOpen(false)}
+          onError={setError}
+        />
+      )}
       {enlargedPreview && createPortal(
         <div
           style={{
@@ -945,6 +961,11 @@ export function CommandBar({ open, onClose, onExpenseAdded, initialPayload }: Co
                 <Paperclip size={16} />
               </button>
               <input ref={fileInputRef} type="file" accept="image/*,application/pdf" multiple style={{ display: 'none' }} onChange={handleImageSelect} />
+              {hasCamera && (
+                <button className="icon-btn" onClick={() => { setError(''); setCameraOpen(true); }} title={t('commandBar.cameraOpen')}>
+                  <Camera size={16} />
+                </button>
+              )}
 
               {text.trim() || attachedFiles.length ? (
                 <button

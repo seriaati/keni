@@ -71,4 +71,8 @@
          wants the microphone, and grants it only when both are. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Command bar camera (getUserMedia): the WebView asks for it when the page wants video.
+         Not required, so devices without a camera can still install. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

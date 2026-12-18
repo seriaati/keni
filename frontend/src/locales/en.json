@@ -505,7 +505,13 @@
     "toastGroupSaved": "Group transaction saved!",
     "toastRecurringSaved": "Recurring transaction saved!",
     "toastMultiSaved_one": "{{count}} transaction saved!",
-    "toastMultiSaved_other": "{{count}} transactions saved!"
+    "toastMultiSaved_other": "{{count}} transactions saved!",
+    "cameraOpen": "Take photo",
+    "cameraShutter": "Take photo",
+    "cameraClose": "Close camera",
+    "cameraDone_one": "Use {{count}} photo",
+    "cameraDone_other": "Use {{count}} photos",
+    "cameraDenied": "Camera not available or access denied"
   },
   "mcp": {
     "title": "MCP Integration",
